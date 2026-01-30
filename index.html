@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Tetris</title>
+    <style>
+        canvas { border: 1px solid #000; }
+    </style>
+</head>
+<body>
+    <canvas id="tetris" width="300" height="600"></canvas>
+    <div id="score">Score: 0</div>
+    <script>
+        const canvas = document.getElementById('tetris');
+        const context = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const BLOCK_SIZE = 30;
+        const GRID_WIDTH = canvas.width / BLOCK_SIZE;
+        const GRID_HEIGHT = canvas.height / BLOCK_SIZE;
+
+        const COLORS = ['#00FFFF', '#0000FF', '#FFA500', '#FFFF00', '#00FF00', '#FF00FF', '#FF0000'];
+
+        const SHAPES = [
+            [[1, 1, 1, 1]], // I
+            [[1, 1, 1], [0, 1, 0]], // T
+            [[1, 1], [1, 1]], // O
+            [[1, 0, 0], [1, 1, 1]], // J
+            [[0, 0, 1], [1, 1, 1]], // L
+            [[1, 1, 0], [0, 1, 1]], // S
+            [[0, 1, 1], [1, 1, 0]]  // Z
+        ];
+
+        let grid = Array.from({ length: GRID_HEIGHT }, () => Array(GRID_WIDTH).fill(0));
+        let currentPiece = getRandomPiece();
+        let score = 0;
+        let dropTimer = 0;
+        let dropInterval = 1000;
+
+        function getRandomPiece() {
+            const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+            return {
+                shape: shape,
+                color: COLORS[SHAPES.indexOf(shape)],
+                x: Math.floor(GRID_WIDTH / 2) - 1,
+                y: 0
+            };
+        }
+
+        function draw() {
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            // Draw grid
+            for (let y = 0; y < GRID_HEIGHT; y++) {
+                for (let x = 0; x < GRID_WIDTH; x++) {
+                    if (grid[y][x]) {
+                        context.fillStyle = grid[y][x];
+                        context.fillRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+                        context.strokeRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+                    }
+                }
+            }
+            // Draw current piece
+            currentPiece.shape.forEach((row, dy) => {
+                row.forEach((value, dx) => {
+                    if (value) {
+                        context.fillStyle = currentPiece.color;
+                        context.fillRect((currentPiece.x + dx) * BLOCK_SIZE, (currentPiece.y + dy) * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+                        context.strokeRect((currentPiece.x + dx) * BLOCK_SIZE, (currentPiece.y + dy) * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+                    }
+                });
+            });
+        }
+
+        function isValid(piece, offsetX = 0, offsetY = 0) {
+            return piece.shape.every((row, dy) =>
+                row.every((value, dx) => {
+                    if (!value) return true;
+                    const x = piece.x + dx + offsetX;
+                    const y = piece.y + dy + offsetY;
+                    return x >= 0 && x < GRID_WIDTH && y < GRID_HEIGHT && (y < 0 || !grid[y][x]);
+                })
+            );
+        }
+
+        function placePiece() {
+            currentPiece.shape.forEach((row, dy) => {
+                row.forEach((value, dx) => {
+                    if (value) {
+                        grid[currentPiece.y + dy][currentPiece.x + dx] = currentPiece.color;
+                    }
+                });
+            });
+            clearLines();
+            currentPiece = getRandomPiece();
+            if (!isValid(currentPiece)) {
+                alert('Game Over! Score: ' + score);
+                grid = Array.from({ length: GRID_HEIGHT }, () => Array(GRID_WIDTH).fill(0));
+                score = 0;
+            }
+        }
+
+        function clearLines() {
+            for (let y = GRID_HEIGHT - 1; y >= 0; y--) {
+                if (grid[y].every(cell => cell)) {
+                    grid.splice(y, 1);
+                    grid.unshift(Array(GRID_WIDTH).fill(0));
+                    score += 100;
+                    y++;
+                }
+            }
+            scoreElement.textContent = 'Score: ' + score;
+        }
+
+        function rotate(piece) {
+            const rotated = piece.shape[0].map((_, index) =>
+                piece.shape.map(row => row[index]).reverse()
+            );
+            return { ...piece, shape: rotated };
+        }
+
+        function update(time = 0) {
+            const deltaTime = time - dropTimer;
+            dropTimer = time;
+            dropInterval -= 0.01; // Increase speed over time
+
+            if (deltaTime > dropInterval) {
+                if (isValid(currentPiece, 0, 1)) {
+                    currentPiece.y++;
+                } else {
+                    placePiece();
+                }
+            }
+            draw();
+            requestAnimationFrame(update);
+        }
+
+        document.addEventListener('keydown', event => {
+            if (event.key === 'ArrowLeft' && isValid(currentPiece, -1, 0)) {
+                currentPiece.x--;
+            } else if (event.key === 'ArrowRight' && isValid(currentPiece, 1, 0)) {
+                currentPiece.x++;
+            } else if (event.key === 'ArrowDown' && isValid(currentPiece, 0, 1)) {
+                currentPiece.y++;
+            } else if (event.key === 'ArrowUp') {
+                const rotated = rotate(currentPiece);
+                if (isValid(rotated)) {
+                    currentPiece = rotated;
+                }
+            } else if (event.key === ' ') {
+                while (isValid(currentPiece, 0, 1)) {
+                    currentPiece.y++;
+                }
+                placePiece();
+            }
+        });
+
+        update();
+    </script>
+</body>
+</html>
